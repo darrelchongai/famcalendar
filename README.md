@@ -24,7 +24,7 @@ Events are stored in a Redis database through one serverless function, `api/cale
 - If the server can't be reached, the page keeps working from the browser's own storage and syncs again later.
 - Events already saved in a browser are merged in the first time that device syncs.
 - **Change notice.** When edits made on another device arrive, a banner above the calendar lists who added, changed, or deleted what (for example "Dad changed "Dentist": time now 5:00 PM – 6:00 PM"). It stays, even after a reload, until dismissed, and clicking a line jumps to that day. A device's own edits are never listed.
-- **Who is signing in.** The sign-in window has a "Team Chong, Check in" dropdown (Girl, Mom, Dad). The choice is remembered on that device and stamped on every save, which is what the change notice uses to name people. The choices are set by `SIGNIN_PEOPLE` near the top of the sign-in code in `index.html`; each entry's `id` must match a family member's id.
+- **Who is signing in.** The sign-in window has a "Team Chong, Who's behind the wheel?" dropdown (Girl, Mom, Dad). The choice is remembered on that device and stamped on every save, which is what the change notice uses to name people. The choices are set by `SIGNIN_PEOPLE` near the top of the sign-in code in `index.html`; each entry's `id` must match a family member's id.
 - If two people save at the same moment, the last save wins.
 
 ## Passcode and privacy

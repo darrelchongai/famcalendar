@@ -172,7 +172,7 @@ body.auth-open #lockedMsg > *{visibility:hidden}
   <form id="authForm" autocomplete="on">
     <h2 id="authTitle" class="auth-title"><span aria-hidden="true">🔒</span> CHONG Family Calendar</h2>
     <p class="auth-sub">Enter the family passcode to open the calendar. You'll be asked again after 24 hours.</p>
-    <label for="aWho">Team Chong, Check in</label>
+    <label for="aWho">Team Chong, Who's behind the wheel?</label>
     <select id="aWho" name="who" aria-describedby="aErr"></select>
     <label for="aPass" style="margin-top:12px">Passcode</label>
     <input id="aPass" name="passcode" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-describedby="aErr">
@@ -558,7 +558,7 @@ function updateWhoLabel(){ $('whoLabel').textContent = personName(who) ? '👤 '
 function setWho(id){ who = id; try{ localStorage.setItem('famcal.who', id); }catch(e){} updateWhoLabel(); }
 function fillWho(){
   const s = $('aWho'); s.innerHTML = '';
-  const ph = new Option('Choose your name…', ''); ph.disabled = true; s.add(ph);
+  const ph = new Option('The driver is ...', ''); ph.disabled = true; s.add(ph);
   people().forEach(m => s.add(new Option(m.name, m.id)));
   s.value = people().some(m => m.id === who) ? who : '';
 }
@@ -597,7 +597,7 @@ function lockAuth(){                                      // too many wrong gues
 $('authForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('aPass').value, w = $('aWho').value;
-  if(!w){ $('aErr').textContent = 'Please choose your name.'; $('aWho').focus(); return; }
+  if(!w){ $('aErr').textContent = 'Please choose who the driver is.'; $('aWho').focus(); return; }
   if(!v){ $('aErr').textContent = 'Please enter the passcode.'; $('aPass').focus(); return; }
   if(authResolve){ setWho(w); setAuthBusy(true); $('aErr').textContent = ''; authResolve(v); }
 });
