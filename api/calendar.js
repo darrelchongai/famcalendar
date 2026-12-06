@@ -106,7 +106,8 @@ module.exports = async (req, res) => {
       if (!body || !Array.isArray(body.members) || !Array.isArray(body.events)) {
         return res.status(400).json({ error: 'Expected { members: [], events: [] }' });
       }
-      const data = { members: body.members, events: body.events, updatedAt: Date.now() };
+      // `by` = id of the family member who made this save (used for the "who changed what" notice)
+      const data = { members: body.members, events: body.events, updatedAt: Date.now(), by: typeof body.by === 'string' ? body.by.slice(0, 40) : '' };
       const json = JSON.stringify(data);
       if (json.length > 900000) return res.status(413).json({ error: 'Calendar is too large' });
       await redisCmd(['SET', KEY, json]);

@@ -80,6 +80,13 @@ body.auth-open #lockedMsg > *{visibility:hidden}
 #aErr{color:#e5484d;font-size:13px;min-height:18px;margin-top:8px}
 #aPass{font-size:18px;letter-spacing:.05em}
 .ev.clash{box-shadow:0 0 0 2px #e5484d}
+#changes{display:none;margin-bottom:12px;border:1px solid var(--accent);border-radius:10px;background:rgba(59,108,246,.12);background:color-mix(in srgb,var(--accent) 12%,transparent);overflow:hidden}
+.chg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-weight:600}
+.chg-head button{font-weight:400;font-size:13px;padding:3px 10px}
+.chg-item{display:flex;gap:8px;justify-content:space-between;padding:6px 12px;font-size:13px;border-top:1px solid var(--accent);border-top-color:color-mix(in srgb,var(--accent) 35%,transparent);cursor:pointer}
+.chg-item:hover{background:rgba(59,108,246,.1)}
+.chg-when{color:var(--muted);white-space:nowrap;font-size:12px}
+.chg-more{padding:6px 12px;font-size:13px;color:var(--accent);cursor:pointer;border-top:1px solid var(--line)}
 #conflicts{display:none;margin-bottom:12px;border:1px solid #e5484d;border-radius:10px;background:rgba(229,72,77,.12);overflow:hidden}
 .conf-head{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;font-weight:600;padding:8px 12px}
 .conf-item{padding:6px 12px;font-size:13px;border-top:1px solid rgba(229,72,77,.35);cursor:pointer}
@@ -121,8 +128,10 @@ body.auth-open #lockedMsg > *{visibility:hidden}
     <button id="themeBtn" aria-label="Toggle dark/light mode"></button>
     <button id="lockBtn" style="display:none" title="Sign out of this device now">🔒 Lock</button>
     <span id="sync" style="font-size:12px;color:var(--muted)"></span>
+    <span id="whoLabel" style="font-size:12px;color:var(--muted)"></span>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>
+  <div id="changes" role="status" aria-live="polite"></div>
   <div id="conflicts" role="status"></div>
   <div class="grid" id="grid"></div>
   <div id="agenda"></div>
@@ -163,7 +172,9 @@ body.auth-open #lockedMsg > *{visibility:hidden}
   <form id="authForm" autocomplete="on">
     <h2 id="authTitle" class="auth-title"><span aria-hidden="true">🔒</span> CHONG Family Calendar</h2>
     <p class="auth-sub">Enter the family passcode to open the calendar. You'll be asked again after 24 hours.</p>
-    <label for="aPass">Passcode</label>
+    <label for="aWho">Team Chong, Check in</label>
+    <select id="aWho" name="who" aria-describedby="aErr"></select>
+    <label for="aPass" style="margin-top:12px">Passcode</label>
     <input id="aPass" name="passcode" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-describedby="aErr">
     <label class="auth-show"><input id="aShow" type="checkbox"> Show passcode</label>
     <div id="aErr" role="alert"></div>
@@ -450,7 +461,7 @@ $('evForm').addEventListener('submit', ev => {
   const allDay = $('eAllDay').checked;
   const data = {title:$('eTitle').value.trim(), date:$('eDate').value, endDate:$('eEndDate').value, allDay,
     start:allDay?'':$('eStart').value, end:allDay?'':$('eEnd').value, memberId:$('eMember').value, notes:$('eNotes').value.trim(),
-    repeat:$('eRepeat').value, until:$('eRepeat').value==='none' ? '' : $('eUntil').value};
+    repeat:$('eRepeat').value, until:$('eRepeat').value==='none' ? '' : $('eUntil').value, by:who};
   if(!data.title || !data.date) return;
   if(!data.endDate || data.endDate < data.date) data.endDate = data.date;
   if(data.start && data.end && data.date===data.endDate && toMin(data.end) <= toMin(data.start)){
@@ -535,16 +546,31 @@ const setStatus = t => { $('sync').textContent = t; };
 // ---- sign-in window (replaces the browser's plain prompt) ----
 let authPromise = null, authResolve = null;
 function setAuthBusy(busy){
-  $('aPass').disabled = busy; $('aGo').disabled = busy; $('aGo').textContent = busy ? 'Checking…' : 'Unlock';
+  $('aPass').disabled = busy; $('aWho').disabled = busy; $('aGo').disabled = busy; $('aGo').textContent = busy ? 'Checking…' : 'Unlock';
+}
+// Who is using this device. Chosen on the sign-in window, remembered on the device, and stamped on every change
+// so other devices can say who did what. To change the choices, edit this list (id = the family member's id, name = what the dropdown shows).
+const SIGNIN_PEOPLE = [{id:'k1', name:'Girl'}, {id:'mom', name:'Mom'}, {id:'dad', name:'Dad'}];
+let who = ''; try{ who = localStorage.getItem('famcal.who') || ''; }catch(e){}
+const people = () => SIGNIN_PEOPLE;
+const personName = id => (SIGNIN_PEOPLE.find(p => p.id === id) || members.find(m => m.id === id) || {}).name || '';
+function updateWhoLabel(){ $('whoLabel').textContent = personName(who) ? '👤 ' + personName(who) : ''; }
+function setWho(id){ who = id; try{ localStorage.setItem('famcal.who', id); }catch(e){} updateWhoLabel(); }
+function fillWho(){
+  const s = $('aWho'); s.innerHTML = '';
+  const ph = new Option('Choose your name…', ''); ph.disabled = true; s.add(ph);
+  people().forEach(m => s.add(new Option(m.name, m.id)));
+  s.value = people().some(m => m.id === who) ? who : '';
 }
 function showAuth(err){
   setAuthBusy(false);
   $('aErr').textContent = err || '';
   $('aPass').value = '';
+  fillWho();
   const dlg = $('authDlg');
   document.body.classList.add('locked', 'auth-open');    // hide the calendar completely behind the sign-in
   if(!dlg.open){ try{ dlg.showModal(); }catch(e){ dlg.setAttribute('open', ''); } }
-  try{ $('aPass').focus(); }catch(e){}
+  try{ ($('aWho').value ? $('aPass') : $('aWho')).focus(); }catch(e){}
 }
 function askPasscode(err){
   if(authPromise){                                       // several requests at once share one window
@@ -566,13 +592,14 @@ function closeAuth(){ if($('authDlg').open) $('authDlg').close(); document.body.
 function lockAuth(){                                      // too many wrong guesses: say so in the window
   if(!$('authDlg').open) return;
   $('aErr').textContent = '🔒 Too many wrong passcodes. Please try again in 15 minutes.';
-  $('aPass').value = ''; $('aPass').disabled = true; $('aGo').disabled = true; $('aGo').textContent = 'Locked';
+  $('aPass').value = ''; $('aPass').disabled = true; $('aWho').disabled = true; $('aGo').disabled = true; $('aGo').textContent = 'Locked';
 }
 $('authForm').addEventListener('submit', e => {
   e.preventDefault();
-  const v = $('aPass').value;
+  const v = $('aPass').value, w = $('aWho').value;
+  if(!w){ $('aErr').textContent = 'Please choose your name.'; $('aWho').focus(); return; }
   if(!v){ $('aErr').textContent = 'Please enter the passcode.'; $('aPass').focus(); return; }
-  if(authResolve){ setAuthBusy(true); $('aErr').textContent = ''; authResolve(v); }
+  if(authResolve){ setWho(w); setAuthBusy(true); $('aErr').textContent = ''; authResolve(v); }
 });
 const cancelAuth = () => { if(authResolve) authResolve(null); closeAuth(); };
 $('aCancel').onclick = cancelAuth;
@@ -628,7 +655,7 @@ async function push(){
   if(DEMO) return;
   try{
     setStatus('Saving…');
-    const d = await api('PUT', {members, events});
+    const d = await api('PUT', {members, events, by: who});
     updatedAt = d.updatedAt; synced = true; pending = false;
     store.set('famcal.synced', true); saveLocal(); setStatus('✓ Shared');
   }catch(e){ pending = true; setStatus(failMsg(e)); }
@@ -637,8 +664,82 @@ function adopt(d){
   members = d.members; events = d.events.map(normalize); updatedAt = d.updatedAt;
   saveLocal();
   const f = $('fMember').value; fillMembers(); if([...$('fMember').options].some(o => o.value===f)) $('fMember').value = f;
-  render();
+  render(); updateWhoLabel();
 }
+// ---- "what changed" notice ----
+// When edits made on another device arrive, work out what differs from what this device last saw and list it
+// in a banner. It stays (even after a reload) until dismissed. Nothing is listed for this device's own edits.
+const CHG_KEY = 'famcal.changes', CHG_SHOWN = 5;
+let changes = store.get(CHG_KEY, []), chgOpen = false;
+const fmtDay = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}); };
+const fmtSpan = e => e.date===e.endDate ? fmtDay(e.date) : `${fmtDay(e.date)} → ${fmtDay(e.endDate)}`;
+const fmtTime = e => e.allDay ? 'all day' : (e.start ? fmt12(e.start) + (e.end ? ' – ' + fmt12(e.end) : '') : 'no time');
+const ago = t => { const s = Math.round((Date.now()-t)/1000); if(s<60) return 'just now'; const m = Math.round(s/60); if(m<60) return m+' min ago'; const h = Math.round(m/60); return h<24 ? h+' h ago' : Math.round(h/24)+' d ago'; };
+
+function diffCalendar(oldM, oldE, newM, newE, by){
+  const name = id => (newM.find(m => m.id===id) || oldM.find(m => m.id===id) || {name:'?'}).name;
+  const label = e => `“${e.title}” (${name(e.memberId)})`;
+  const who = id => { const m = id && (newM.find(x => x.id===id) || oldM.find(x => x.id===id)); return m ? m.name : 'Someone'; };
+  const oldById = new Map(oldE.map(e => [e.id, e])), newIds = new Set(newE.map(e => e.id));
+  const out = [];
+  for(const e of newE){
+    const o = oldById.get(e.id);
+    if(!o){ out.push({k:'added', date:e.date, text:`${who(e.by || by)} added ${label(e)} · ${fmtSpan(e)} · ${fmtTime(e)}${e.repeat!=='none' ? ' · repeats '+e.repeat : ''}`}); continue; }
+    const p = [];
+    if(o.title !== e.title) p.push(`renamed from “${o.title}”`);
+    if(o.date !== e.date || o.endDate !== e.endDate) p.push(`date now ${fmtSpan(e)}`);
+    if(!!o.allDay !== !!e.allDay || (o.start||'') !== (e.start||'') || (o.end||'') !== (e.end||'')) p.push(`time now ${fmtTime(e)}`);
+    if(o.memberId !== e.memberId) p.push(`now for ${name(e.memberId)}`);
+    if(o.repeat !== e.repeat || (o.until||'') !== (e.until||'')) p.push(e.repeat==='none' ? 'no longer repeats' : `repeats ${e.repeat}${e.until ? ' until '+fmtDay(e.until) : ''}`);
+    if((o.notes||'') !== (e.notes||'')) p.push('notes updated');
+    if(p.length) out.push({k:'changed', date:e.date, text:`${who(e.by || by)} changed ${label(e)}: ${p.join('; ')}`});
+  }
+  for(const o of oldE) if(!newIds.has(o.id)) out.push({k:'removed', date:o.date, text:`${who(by)} deleted ${label(o)} · ${fmtSpan(o)} · ${fmtTime(o)}`});
+  const oM = new Map(oldM.map(m => [m.id, m])), nIds = new Set(newM.map(m => m.id));
+  for(const m of newM){
+    const o = oM.get(m.id);
+    if(!o) out.push({k:'added', date:'', text:`${who(by)} added family member “${m.name}”`});
+    else if(o.name !== m.name) out.push({k:'changed', date:'', text:`${who(by)} renamed family member “${o.name}” to “${m.name}”`});
+    else if(o.color !== m.color) out.push({k:'changed', date:'', text:`${who(by)} changed the colour of “${m.name}”`});
+  }
+  for(const o of oldM) if(!nIds.has(o.id)) out.push({k:'removed', date:'', text:`${who(by)} removed family member “${o.name}”`});
+  return out;
+}
+function noteChanges(newM, newE, by){        // call BEFORE adopting the new data; `by` = who made the latest save
+  const list = diffCalendar(members, events, newM, newE, by);
+  if(!list.length) return;
+  const at = Date.now();
+  changes = list.map(c => ({...c, at})).concat(changes).slice(0, 40);
+  store.set(CHG_KEY, changes);
+}
+function goTo(day){ const [y,m] = day.split('-').map(Number); view = new Date(y, m-1, 1); selDay = day; render(); window.scrollTo({top:0, behavior:'smooth'}); }
+function renderChanges(){
+  const box = $('changes'); box.innerHTML = '';
+  if(!changes.length){ box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const head = document.createElement('div'); head.className = 'chg-head';
+  const title = document.createElement('span');
+  title.textContent = `🔔 ${changes.length} change${changes.length>1 ? 's' : ''} made on another device`;
+  const dismiss = document.createElement('button'); dismiss.type = 'button'; dismiss.textContent = 'Dismiss';
+  dismiss.onclick = () => { changes = []; chgOpen = false; store.set(CHG_KEY, changes); renderChanges(); };
+  head.append(title, dismiss); box.appendChild(head);
+  const icon = {added:'＋', changed:'✎', removed:'✕'};
+  (chgOpen ? changes : changes.slice(0, CHG_SHOWN)).forEach(c => {
+    const r = document.createElement('div'); r.className = 'chg-item';
+    const t = document.createElement('span'); t.textContent = `${icon[c.k] || '•'} ${c.text}`;
+    const w = document.createElement('span'); w.className = 'chg-when'; w.textContent = ago(c.at);
+    r.append(t, w);
+    if(c.date) r.onclick = () => goTo(c.date); else r.style.cursor = 'default';
+    box.appendChild(r);
+  });
+  if(changes.length > CHG_SHOWN){
+    const m = document.createElement('div'); m.className = 'chg-more';
+    m.textContent = chgOpen ? 'Show fewer' : `Show ${changes.length - CHG_SHOWN} more`;
+    m.onclick = () => { chgOpen = !chgOpen; renderChanges(); };
+    box.appendChild(m);
+  }
+}
+
 async function pull(){
   if(DEMO || document.querySelector('dialog[open]')) return;
   if(pending){ await push(); return; }
@@ -652,7 +753,10 @@ async function pull(){
       d.events = d.events.concat(extra);
       adopt(d); synced = true; store.set('famcal.synced', true);
       if(extra.length) await push();
-    }else if(d.updatedAt > updatedAt) adopt(d);
+    }else if(d.updatedAt > updatedAt){
+      noteChanges(d.members, d.events.map(normalize), d.by || '');   // what's different from what this device last saw
+      adopt(d); renderChanges();
+    }
     setStatus('✓ Shared');
   }catch(e){ setStatus(failMsg(e)); }
 }
@@ -672,7 +776,7 @@ if(DEMO){
     E('6','Book club',7,0,'dad','Personal','19:00','21:00','monthly')];
   if(/theme=dark/.test(location.search)) document.documentElement.dataset.theme = 'dark';
 }
-buildTimeSelects(); fillMembers(); render(); updateThemeBtn();
+buildTimeSelects(); fillMembers(); render(); renderChanges(); updateWhoLabel(); updateThemeBtn();
 if(DEMO && /dialog/.test(location.search)) openEvent(events[0]);
 pull();
 </script>
