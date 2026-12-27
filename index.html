@@ -103,6 +103,12 @@ button:disabled{opacity:.45;cursor:default}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:90vw;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
 body.locked #toast{display:none}
+.day.ph{background:#c5e6fb}
+.hol{font-size:11px;line-height:1.25;color:#0c447c;font-weight:600;margin-bottom:2px}
+.ag-hol{background:#c5e6fb;color:#0c447c;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .day.ph,:root:not([data-theme="light"]) .ag-hol{background:#17486b}:root:not([data-theme="light"]) .hol,:root:not([data-theme="light"]) .ag-hol{color:#cfe8ff}}
+:root[data-theme="dark"] .day.ph,:root[data-theme="dark"] .ag-hol{background:#17486b}:root[data-theme="dark"] .hol,:root[data-theme="dark"] .ag-hol{color:#cfe8ff}
+@media(max-width:640px){.hol{display:none}}
 .day.sel{box-shadow:inset 0 0 0 2px var(--accent)}
 .ag-item{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:6px;cursor:pointer}
 .ag-dot{width:12px;height:12px;border-radius:50%;flex:none}
@@ -421,6 +427,18 @@ function renderConflicts(){
   });
 }
 
+// ---- Singapore public holidays (Ministry of Manpower list; add each new year's dates when MOM publishes them) ----
+// Built in and read-only: not saved with the family's events, and never counted as a schedule conflict.
+// "(holiday)" marks the Monday given when a holiday falls on a Sunday.
+const SG_HOLIDAYS = {
+  '2026-01-01':"New Year's Day", '2026-02-17':'Chinese New Year', '2026-02-18':'Chinese New Year', '2026-03-21':'Hari Raya Puasa',
+  '2026-04-03':'Good Friday', '2026-05-01':'Labour Day', '2026-05-27':'Hari Raya Haji', '2026-05-31':'Vesak Day', '2026-06-01':'Vesak Day (holiday)',
+  '2026-08-09':'National Day', '2026-08-10':'National Day (holiday)', '2026-11-08':'Deepavali', '2026-11-09':'Deepavali (holiday)', '2026-12-25':'Christmas Day',
+  '2027-01-01':"New Year's Day", '2027-02-06':'Chinese New Year', '2027-02-07':'Chinese New Year', '2027-02-08':'Chinese New Year (holiday)',
+  '2027-03-10':'Hari Raya Puasa', '2027-03-26':'Good Friday', '2027-05-01':'Labour Day', '2027-05-17':'Hari Raya Haji', '2027-05-20':'Vesak Day',
+  '2027-08-09':'National Day', '2027-10-28':'Deepavali', '2027-12-25':'Christmas Day'
+};
+
 function render(){
   $('title').textContent = view.toLocaleString(undefined,{month:'long',year:'numeric'});
   const g = $('grid'); g.innerHTML = '';
@@ -433,6 +451,11 @@ function render(){
     const cell = document.createElement('div');
     cell.className = 'day' + (d.getMonth()!==view.getMonth()?' other':'') + (key===todayIso?' today':'');
     const n = document.createElement('div'); n.className='n'; n.textContent=d.getDate(); cell.appendChild(n);
+    if(SG_HOLIDAYS[key]){
+      cell.classList.add('ph');
+      const p = document.createElement('div'); p.className = 'hol'; p.textContent = SG_HOLIDAYS[key]; p.title = SG_HOLIDAYS[key] + ' – Singapore public holiday';
+      cell.appendChild(p);
+    }
     const dayAll = events.filter(e => occursOn(e,key)), clashing = clashIds(dayAll);
     dayAll.filter(e => !fm||e.memberId===fm)
       .sort((a,b)=>(a.allDay?'':a.start||'').localeCompare(b.allDay?'':b.start||''))
@@ -467,6 +490,7 @@ function renderAgenda(){
   const add = document.createElement('button'); add.className='primary'; add.textContent='+ Add';
   add.onclick = () => openEvent(null, selDay);
   h.appendChild(add); a.appendChild(h);
+  if(SG_HOLIDAYS[selDay]){ const p = document.createElement('div'); p.className = 'ag-hol'; p.textContent = `${SG_HOLIDAYS[selDay]} · Singapore public holiday`; a.appendChild(p); }
   const dayAll = events.filter(e => occursOn(e,selDay)), clashing = clashIds(dayAll);
   const list = dayAll.filter(e => !fm||e.memberId===fm)
     .sort((p,q)=>(p.allDay?'':p.start||'').localeCompare(q.allDay?'':q.start||''));
