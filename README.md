@@ -8,11 +8,12 @@ A simple shared calendar for one family. Everyone can add, edit, and delete pers
 - **Events** with a title, a start and end date, optional start and end times, a family member, and notes.
   - **All day** option that hides the time fields.
   - **Multi-day** events appear on every day they cover.
-  - **Repeat** weekly or monthly, with an optional "repeat until" date.
+  - **Repeat** weekly or monthly, with an optional "repeat until" date. A single date can be deleted from a repeating event without removing the rest of the series.
   - **Time dropdowns** in 15-minute steps, shown as 12-hour times. Picking a start time fills in an end time one hour later.
 - **Family members** with their own colors. Add, rename, recolor, or remove them, and filter the calendar by person.
 - **Conflict warnings.** Any two events whose times overlap are flagged, whoever they are for. A red box in the event form warns while you edit, overlapping events get a warning mark in the calendar, and a banner above the calendar lists conflicts in the next 90 days.
 - **Light and dark mode.** Follows the device setting, with a toggle to override it.
+- **Undo** reverses your last changes on this device, one step at a time (up to 20), including deletions.
 - **Export and import** the whole calendar as a JSON file, for backups.
 - **Mobile friendly.** On phones the month grid shows colored dots, and tapping a day opens that day's list below the grid.
 

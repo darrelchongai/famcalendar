@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CHONG Family Calendar</title>
+<!-- home screen app icon -->
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Chong Calendar">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d9e75">
 <style>
 :root{--bg:#f6f7fb;--card:#fff;--text:#1f2430;--muted:#6b7280;--line:#e3e6ee;--accent:#3b6cf6;--today:#e8efff}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161c;--card:#1d2028;--text:#e8eaf0;--muted:#9aa1b0;--line:#2c303b;--accent:#6c8cff;--today:#252c45;color-scheme:dark}}
@@ -36,7 +44,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 dialog::backdrop{background:rgba(0,0,0,.45)}
 label{display:block;font-size:12px;color:var(--muted);margin:10px 0 3px}
 .row{display:flex;gap:8px}.row>*{flex:1}
-.actions{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;justify-content:flex-end}
 .actions .sp{flex:1}
 .mrow{display:flex;gap:6px;margin-bottom:6px;align-items:center}
 .mrow input[type=color]{width:44px;padding:2px;height:34px;flex:none}
@@ -91,6 +99,10 @@ body.auth-open #lockedMsg > *{visibility:hidden}
 .conf-head{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;font-weight:600;padding:8px 12px}
 .conf-item{padding:6px 12px;font-size:13px;border-top:1px solid rgba(229,72,77,.35);cursor:pointer}
 .conf-item:hover{background:rgba(229,72,77,.12)}
+button:disabled{opacity:.45;cursor:default}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:90vw;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+body.locked #toast{display:none}
 .day.sel{box-shadow:inset 0 0 0 2px var(--accent)}
 .ag-item{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:6px;cursor:pointer}
 .ag-dot{width:12px;height:12px;border-radius:50%;flex:none}
@@ -122,6 +134,7 @@ body.auth-open #lockedMsg > *{visibility:hidden}
   <div class="bar">
     <select id="fMember"></select>
     <button id="addBtn" class="primary">+ Add event</button>
+    <button id="undoBtn" title="Nothing to undo" disabled>↶ Undo</button>
     <button id="membersBtn">Family members</button>
     <button id="exportBtn">Export</button>
     <button id="importBtn">Import</button>
@@ -148,17 +161,20 @@ body.auth-open #lockedMsg > *{visibility:hidden}
     <div><label>End time</label><select id="eEnd"></select></div></div>
     <div class="row"><div><label>Repeat</label><select id="eRepeat"><option value="none">Does not repeat</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
     <div id="untilWrap"><label>Repeat until (optional)</label><input id="eUntil" type="date"></div></div>
-    <div id="repNote" style="font-size:12px;color:var(--muted);margin-top:4px;display:none">Editing or deleting changes the whole repeating series.</div>
+    <div id="repNote" style="font-size:12px;color:var(--muted);margin-top:4px;display:none">Saving changes the whole repeating series. You can delete just one date, or all of them.</div>
     <div id="conflict" role="alert" style="display:none;margin-top:10px;padding:8px 10px;border:1px solid #e5484d;border-radius:8px;background:rgba(229,72,77,.12);font-size:13px"></div>
     <label>Family member</label><select id="eMember"></select>
     <label>Notes</label><textarea id="eNotes" rows="3"></textarea>
     <div class="actions">
+      <button type="button" id="eDelOne" class="danger">Delete this date only</button>
       <button type="button" id="eDel" class="danger">Delete</button><span class="sp"></span>
       <button type="button" id="eCancel">Cancel</button>
       <button type="submit" class="primary">Save</button>
     </div>
   </form>
 </dialog>
+
+<div id="toast" role="status"></div>
 
 <div id="lockedMsg" role="status">
   <div style="font-size:44px" aria-hidden="true">🔒</div>
@@ -204,7 +220,7 @@ let members = store.get('famcal.members', null) || [
   {id:'k1',name:'Kid 1',color:'#2e9e6b'},{id:'k2',name:'Kid 2',color:'#e08a1e'},
   {id:'all',name:'Everyone',color:'#7a4fd6'}];
 let events = store.get('famcal.events', []);
-const normalize = e => { e.date = e.date || e.endDate; e.endDate = (e.endDate && e.endDate >= e.date) ? e.endDate : e.date; e.allDay = !!e.allDay; e.repeat = e.repeat || 'none'; e.until = e.until || ''; return e; };
+const normalize = e => { e.date = e.date || e.endDate; e.endDate = (e.endDate && e.endDate >= e.date) ? e.endDate : e.date; e.allDay = !!e.allDay; e.repeat = e.repeat || 'none'; e.until = e.until || ''; e.skip = Array.isArray(e.skip) ? e.skip : []; return e; };
 events.forEach(normalize);
 
 // ---- time helpers (stored as 'HH:MM', shown as 12-hour) ----
@@ -236,33 +252,86 @@ function monthShift(k, n){ // same day-of-month n months later, clamped to month
   t.setUTCDate(Math.min(d, last));
   return t.toISOString().slice(0,10);
 }
-function occursOn(e, key){
-  if(key < e.date) return false;
+// Start date of the occurrence of e that covers `key`, or null. Dates in e.skip are single occurrences the user deleted.
+function occurrenceStart(e, key){
+  if(key < e.date) return null;
   const span = dayNum(e.endDate) - dayNum(e.date);
-  if(e.repeat === 'none') return key <= e.endDate;
+  if(e.repeat === 'none') return key <= e.endDate ? e.date : null;
+  const skipped = s => !!e.skip && e.skip.includes(s);
   const diff = dayNum(key) - dayNum(e.date);
   if(e.repeat === 'weekly'){
     for(let k = Math.max(0, Math.ceil((diff-span)/7)); k <= Math.floor(diff/7); k++){
       const s = addDays(e.date, k*7);
-      if(e.until && s > e.until) return false;
-      if(diff - k*7 <= span) return true;
+      if(e.until && s > e.until) return null;
+      if(diff - k*7 <= span && !skipped(s)) return s;
     }
-    return false;
+    return null;
   }
   const [ky,km] = key.split('-').map(Number), [ey,em] = e.date.split('-').map(Number);
   const mdiff = (ky-ey)*12 + (km-em);
   for(let k = Math.max(0, mdiff - Math.ceil(span/28) - 1); k <= mdiff; k++){
     const s = monthShift(e.date, k);
-    if(e.until && s > e.until) return false;
-    if(key >= s && key <= addDays(s, span)) return true;
+    if(e.until && s > e.until) return null;
+    if(key >= s && key <= addDays(s, span) && !skipped(s)) return s;
   }
-  return false;
+  return null;
 }
+const occursOn = (e, key) => occurrenceStart(e, key) !== null;
 let view = new Date(); view.setDate(1);
-let editingId = null;
+let editingId = null, editingOcc = null;   // editingOcc: start date of the clicked occurrence of a repeating event
 var DEMO = /[?&]demo/.test(location.search); // used by mockup.html: sample data, nothing saved
 const saveLocal = () => { if(DEMO) return; store.set('famcal.members', members); store.set('famcal.events', events); store.set('famcal.updatedAt', updatedAt); };
-const save = () => { saveLocal(); schedulePush(); };
+const save = () => { recordUndo(); saveLocal(); schedulePush(); };
+
+// ---- undo: remember what each save on this device changed, so it can be reverted one step at a time ----
+// Only the items that step touched are reverted, so edits made meanwhile on other devices are kept.
+let undoStack = store.get('famcal.undo', []), baseline = null;
+const snapshot = () => JSON.parse(JSON.stringify({members, events}));
+const canon = x => JSON.stringify(x, (k,v) => k==='by' ? undefined : (v && typeof v==='object' && !Array.isArray(v)) ? Object.fromEntries(Object.entries(v).sort()) : v);
+function recordUndo(){
+  if(!baseline) return;
+  const now = snapshot(), was = new Map(baseline.events.map(e => [e.id, e])), is = new Map(now.events.map(e => [e.id, e]));
+  const step = {ev:[], mem:null};
+  new Set([...was.keys(), ...is.keys()]).forEach(id => {
+    const before = was.get(id) || null, after = is.get(id) || null;
+    if(canon(before) !== canon(after)) step.ev.push({before, after});
+  });
+  if(canon(baseline.members) !== canon(now.members)) step.mem = {before: baseline.members, after: now.members};
+  baseline = now;
+  if(!step.ev.length && !step.mem) return;
+  undoStack = undoStack.concat(step).slice(-20);
+  store.set('famcal.undo', undoStack); updateUndoBtn();
+}
+function describeStep(step){
+  if(!step) return '';
+  if(step.ev.length > 1 || (!step.ev.length && step.mem)) return step.mem ? 'family member changes' : step.ev.length + ' event changes';
+  const {before, after} = step.ev[0];
+  return !after ? `delete of “${before.title}”` : !before ? `adding “${after.title}”` : `change to “${after.title}”`;
+}
+function updateUndoBtn(){
+  const step = undoStack[undoStack.length-1];
+  $('undoBtn').disabled = !step;
+  $('undoBtn').title = step ? 'Undo ' + describeStep(step) : 'Nothing to undo';
+}
+let toastTimer = null;
+function toast(text){ const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 4000); }
+function undo(){
+  const step = undoStack.pop();
+  if(!step) return;
+  let skipped = 0;
+  if(step.mem){
+    if(canon(members) === canon(step.mem.after)) members = JSON.parse(JSON.stringify(step.mem.before)); else skipped++;
+  }
+  step.ev.forEach(({before, after}) => {
+    const id = (before || after).id, i = events.findIndex(e => e.id === id), cur = i < 0 ? null : events[i];
+    if(canon(cur) !== canon(after)){ skipped++; return; }          // changed since then (another device): leave it
+    if(!before) events.splice(i, 1);
+    else { const back = {...before, by: who}; if(i < 0) events.push(back); else events[i] = back; }
+  });
+  store.set('famcal.undo', undoStack); baseline = snapshot();
+  saveLocal(); schedulePush(); fillMembers(); render(); updateUndoBtn();
+  toast(skipped ? 'Could not fully undo: it was changed again since.' : 'Undone: ' + describeStep(step));
+}
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const mem = id => members.find(m => m.id === id) || {name:'?',color:'#888'};
 
@@ -301,6 +370,7 @@ function draft(){
   const d = {date:$('eDate').value, endDate:$('eEndDate').value, allDay, start:allDay?'':$('eStart').value, end:allDay?'':$('eEnd').value,
     memberId:$('eMember').value, repeat:rep, until:rep==='none'?'':$('eUntil').value};
   if(!d.date) return null;
+  d.skip = (editingId && events.find(x => x.id===editingId)?.skip) || [];
   if(!d.endDate || d.endDate < d.date) d.endDate = d.date;
   return d;
 }
@@ -346,7 +416,7 @@ function renderConflicts(){
   list.forEach(({a,b,day,more}) => {
     const r = document.createElement('div'); r.className = 'conf-item';
     r.textContent = `${day}${more?` (+${more} more date${more>1?'s':''})`:''}: ${desc(a)} overlaps ${desc(b)}`;
-    r.onclick = () => openEvent(a);
+    r.onclick = () => openEvent(a, day);
     box.appendChild(r);
   });
 }
@@ -373,7 +443,7 @@ function render(){
         c.textContent = (clashing.has(e.id)?'⚠ ':'') + (e.repeat!=='none'?'↻ ':'') + (!e.allDay && e.start? fmt12(e.start)+' ':'') + e.title;
         const when = e.date===e.endDate ? e.date : `${e.date} → ${e.endDate}`;
         c.title = `${e.title} (${mem(e.memberId).name})\n${when}` + (e.allDay?' · All day':(e.start?` · ${fmt12(e.start)}${e.end?' – '+fmt12(e.end):''}`:'')) + (e.repeat!=='none'?`\nRepeats ${e.repeat}${e.until?' until '+e.until:''}`:'') + (e.notes?`\n${e.notes}`:'');
-        c.onclick = ev => { if(isMobile()) return; ev.stopPropagation(); openEvent(e); };
+        c.onclick = ev => { if(isMobile()) return; ev.stopPropagation(); openEvent(e, key); };
         cell.appendChild(c);
       });
     if(key===selDay) cell.classList.add('sel');
@@ -410,7 +480,7 @@ function renderAgenda(){
     const b = document.createElement('div'); b.textContent = (clash?'⚠ ':'')+(e.repeat!=='none'?'↻ ':'')+e.title;
     const s = document.createElement('div'); s.className='ag-sub'; s.textContent = `${when} · ${mem(e.memberId).name}` + (clash?' · Conflict':'');
     if(clash) s.style.color = '#e5484d';
-    t.append(b,s); r.append(dot,t); r.onclick = () => openEvent(e); a.appendChild(r);
+    t.append(b,s); r.append(dot,t); r.onclick = () => openEvent(e, selDay); a.appendChild(r);
   });
 }
 
@@ -429,6 +499,10 @@ function openEvent(e, date){
   $('eMember').value = e?.memberId || members[0]?.id;
   $('eNotes').value = e?.notes || '';
   $('eDel').style.display = e ? '' : 'none';
+  editingOcc = (e && e.repeat !== 'none' && date) ? occurrenceStart(e, date) : null;
+  $('eDel').textContent = editingOcc ? 'Delete all' : 'Delete';
+  $('eDelOne').style.display = editingOcc ? '' : 'none';
+  if(editingOcc) $('eDelOne').textContent = `Delete ${fmtDay(editingOcc)} only`;
   showConflicts();
   $('evDlg').showModal();
 }
@@ -468,13 +542,22 @@ $('evForm').addEventListener('submit', ev => {
     ev.preventDefault(); alert('End time must be after the start time.'); return;
   }
   if(data.until && data.until < data.date) data.until = '';
-  if(editingId){ Object.assign(events.find(x=>x.id===editingId), data); }
-  else events.push({id:uid(), ...data});
+  if(editingId){
+    const cur = events.find(x=>x.id===editingId);
+    if(cur.date !== data.date || cur.repeat !== data.repeat) cur.skip = [];
+    Object.assign(cur, data);
+  }
+  else events.push({id:uid(), skip:[], ...data});
   save(); render();
 });
 $('eCancel').onclick = () => $('evDlg').close();
+$('eDelOne').onclick = () => {
+  const e = events.find(x => x.id===editingId);
+  if(!e || !editingOcc || !confirm(`Delete only ${fmtDay(editingOcc)}? The other dates stay.`)) return;
+  e.skip = [...(e.skip||[]), editingOcc]; e.by = who; save(); render(); $('evDlg').close();
+};
 $('eDel').onclick = () => {
-  if(confirm('Delete this event?')){ events = events.filter(x => x.id!==editingId); save(); render(); $('evDlg').close(); }
+  if(confirm(editingOcc ? 'Delete this event and all its repeat dates?' : 'Delete this event?')){ events = events.filter(x => x.id!==editingId); save(); render(); $('evDlg').close(); }
 };
 
 function renderMembers(){
@@ -665,6 +748,7 @@ function adopt(d){
   saveLocal();
   const f = $('fMember').value; fillMembers(); if([...$('fMember').options].some(o => o.value===f)) $('fMember').value = f;
   render(); updateWhoLabel();
+  baseline = snapshot();            // changes arriving from other devices are not part of this device's undo
 }
 // ---- "what changed" notice ----
 // When edits made on another device arrive, work out what differs from what this device last saw and list it
@@ -692,6 +776,8 @@ function diffCalendar(oldM, oldE, newM, newE, by){
     if(o.memberId !== e.memberId) p.push(`now for ${name(e.memberId)}`);
     if(o.repeat !== e.repeat || (o.until||'') !== (e.until||'')) p.push(e.repeat==='none' ? 'no longer repeats' : `repeats ${e.repeat}${e.until ? ' until '+fmtDay(e.until) : ''}`);
     if((o.notes||'') !== (e.notes||'')) p.push('notes updated');
+    const gone = (e.skip||[]).filter(d => !(o.skip||[]).includes(d));
+    if(gone.length) p.push(`removed ${gone.map(fmtDay).join(', ')} only`);
     if(p.length) out.push({k:'changed', date:e.date, text:`${who(e.by || by)} changed ${label(e)}: ${p.join('; ')}`});
   }
   for(const o of oldE) if(!newIds.has(o.id)) out.push({k:'removed', date:o.date, text:`${who(by)} deleted ${label(o)} · ${fmtSpan(o)} · ${fmtTime(o)}`});
@@ -776,6 +862,7 @@ if(DEMO){
     E('6','Book club',7,0,'dad','Personal','19:00','21:00','monthly')];
   if(/theme=dark/.test(location.search)) document.documentElement.dataset.theme = 'dark';
 }
+baseline = snapshot(); $('undoBtn').onclick = undo; updateUndoBtn();
 buildTimeSelects(); fillMembers(); render(); renderChanges(); updateWhoLabel(); updateThemeBtn();
 if(DEMO && /dialog/.test(location.search)) openEvent(events[0]);
 pull();
