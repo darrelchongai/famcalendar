@@ -14,6 +14,7 @@ A simple shared calendar for one family. Everyone can add, edit, and delete pers
 - **Conflict warnings.** Any two events whose times overlap are flagged, whoever they are for. A red box in the event form warns while you edit, overlapping events get a warning mark in the calendar, and a banner above the calendar lists conflicts in the next 90 days.
 - **Light and dark mode.** Follows the device setting, with a toggle to override it.
 - **Singapore public holidays** for 2026 and 2027 have a light orange day cell (on phones, tap the day for the name).
+- **Morning reminders.** Tap **Reminders** to get a notification at about 9 AM (Singapore time) listing the next day's activities. On iPhone, turn it on from the Home Screen app.
 - **Undo** reverses your last changes on this device, one step at a time (up to 20), including deletions.
 - **Export and import** the whole calendar as a JSON file, for backups.
 - **Mobile friendly.** On phones the month grid shows colored dots, and tapping a day opens that day's list below the grid.

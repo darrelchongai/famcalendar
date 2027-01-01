@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "dependencies": {
-    "redis": "^4.7.0"
+    "redis": "^4.7.0",
+    "web-push": "^3.6.7"
   }
 }

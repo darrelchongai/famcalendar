@@ -120,3 +120,7 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: 'Server error' });
   }
 };
+
+// shared with api/push.js and api/remind.js
+module.exports.redisCmd = redisCmd;
+module.exports.sessionOk = sessionOk;
